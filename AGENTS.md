@@ -33,6 +33,7 @@ node dist/cli.js schema            # inspect envelope schema, exit codes, and co
 node dist/cli.js schema --tables   # list database tables and views
 node dist/cli.js schema --table messages # inspect one table before writing SQL
 node dist/cli.js backup            # snapshot the complete SQLite corpus before forced rebuilds
+node dist/cli.js compress --dry-run # preview reversible compression of old Claude Code and Codex mirrors
 node dist/cli.js compact --dry-run # plan the payload-archive migration + free-space check
 node dist/cli.js compact           # move payload to sibling archives and reclaim space (resumable)
 node dist/cli.js top sequences --project '/home/me/repo%' --n 3 # re-aggregate ngrams scoped to a project_path LIKE pattern
@@ -96,6 +97,8 @@ node dist/cli.js workflow <run_id>    # one run: rollups, ordered phases, per-ag
   The lock does not preempt holders, guarantee acquisition priority, or reclaim
   stale ownership automatically. Dry-run paths write nothing and skip the lock.
   Any new corpus write path must use the lock.
+- **Mirror compression:** `src/compressed.ts` owns cold JSONL files. Sync, normalize and compression
+  serialize on the default mirror lock even with a database override. See `guide/guides/pipeline.md`.
 - **Schema drift is forbidden.** `src/db/schema.sql` is canonical;
   `src/db/schemaText.ts` is its bundled copy. Edit both, in the same
   commit. If the change is breaking, bump `SCHEMA_VERSION` in

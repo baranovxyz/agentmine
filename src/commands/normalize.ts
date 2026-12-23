@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { defineCommand } from "citty";
 import {
   listGooseSessionIds,
@@ -24,13 +24,18 @@ import {
 import type { RedactionRule } from "../adapters/extension-types.js";
 import type { CanonicalSession } from "../adapters/types.js";
 import { ingestWorkflowRuns } from "../adapters/workflowRaw.js";
+import {
+  type CompressedFile,
+  compressedFiles,
+  parseCompressed,
+  runMirrorCommand,
+} from "../compressed.js";
 import { getDbPath, paths } from "../config.js";
 import { Errors } from "../contract/errors.js";
 import {
   reportProgress,
   reportProgressImmediate,
 } from "../contract/progress.js";
-import { runCommand } from "../contract/result.js";
 import { attachArchive } from "../db/archives.js";
 import {
   CODEX_LINEAGE_BACKFILL_META_KEY,
@@ -255,7 +260,9 @@ export const normalizeCommand = defineCommand({
     },
   },
   async run({ args }) {
-    await runCommand({
+    const dryRun = Boolean(args["dry-run"]);
+    await runMirrorCommand({
+      dryRun,
       command: "agentmine normalize",
       handler: async () => {
         const ext = await loadExtensions();
@@ -274,6 +281,7 @@ export const normalizeCommand = defineCommand({
           );
         }
 
+        const packed = new Map<string, CompressedFile>();
         const codexBackfill = sources.some((source) => source.name === "codex")
           ? codexBackfillState()
           : { lineage: false, tokenUsage: false };
@@ -303,7 +311,29 @@ export const normalizeCommand = defineCommand({
           );
         }
 
-        const dryRun = Boolean(args["dry-run"]);
+        for (const { source, files } of fileSets) {
+          if (!BUILT_IN_SOURCES.includes(source)) continue;
+          const archives = compressedFiles(source.rootPath);
+          if (archives.size === 0) continue;
+          for (const [file, archive] of archives) {
+            if (
+              existsSync(file) ||
+              (sinceSec !== null &&
+                !(codexReparseRequired && source.name === "codex") &&
+                archive.mtimeMs / 1000 < sinceSec)
+            )
+              continue;
+            packed.set(file, archive);
+            files.push(file);
+          }
+          const keys = new Map(
+            files.map((file) => [
+              file,
+              Buffer.from(file.replaceAll(sep, "\0")),
+            ]),
+          );
+          files.sort((a, b) => Buffer.compare(keys.get(a)!, keys.get(b)!));
+        }
         const scanWorkflows =
           sources.some((source) => source.name === "claude-code") &&
           existsSync(paths.rawClaudeCode);
@@ -385,8 +415,18 @@ export const normalizeCommand = defineCommand({
             // entries. Already repaired files stay skippable, so an incomplete
             // migration resumes instead of reparsing the whole archive.
             const statSkipEnabled = !args.force;
-            for (let start = 0; start < files.length; start += BATCH) {
-              const batch = files.slice(start, start + BATCH);
+            for (let start = 0; start < files.length; ) {
+              let end = start + 1;
+              if (!packed.has(files[start] ?? "")) {
+                while (
+                  end < files.length &&
+                  end - start < BATCH &&
+                  !packed.has(files[end] ?? "")
+                )
+                  end++;
+              }
+              const batch = files.slice(start, end);
+              start = end;
 
               // Stat every file once (also reused to refresh the cache below).
               // The stat folds in freshness siblings (e.g. Cline's metadata
@@ -396,7 +436,11 @@ export const normalizeCommand = defineCommand({
                 batch.map(async (file) => {
                   stats.set(
                     file,
-                    await combinedFreshnessStat(file, source.freshnessSiblings),
+                    packed.get(file) ??
+                      (await combinedFreshnessStat(
+                        file,
+                        source.freshnessSiblings,
+                      )),
                   );
                 }),
               );
@@ -420,9 +464,12 @@ export const normalizeCommand = defineCommand({
               const parsed = await Promise.all(
                 toParse.map(async (file) => {
                   try {
+                    const archive = packed.get(file);
                     return {
                       file,
-                      session: await source.parse(file),
+                      session: archive
+                        ? await parseCompressed(archive, file, source.parse)
+                        : await source.parse(file),
                       parseError: null as string | null,
                     };
                   } catch (e) {
@@ -683,7 +730,7 @@ export const normalizeCommand = defineCommand({
           };
         };
 
-        return dryRun
+        return dryRun || resolve(getDbPath()) === resolve(paths.db)
           ? await doNormalize()
           : await withWriteLock(
               { command: "agentmine normalize" },

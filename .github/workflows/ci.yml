@@ -100,7 +100,7 @@ jobs:
             target: bun-linux-x64-baseline
           - runner: macos-15-intel
             target: bun-darwin-x64
-          - runner: macos-15
+          - runner: macos-26
             target: bun-darwin-arm64
     runs-on: ${{ matrix.runner }}
     steps:

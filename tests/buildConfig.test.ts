@@ -8,6 +8,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO = dirname(__dirname);
 
+function expectStandaloneTargets(job: string) {
+  const pairs = [...job.matchAll(/^ +- runner: (\S+)\n +target: (\S+)$/gmu)];
+  expect(pairs.map((match) => match.slice(1))).toEqual([
+    ["ubuntu-24.04", "bun-linux-x64-baseline"],
+    ["macos-15-intel", "bun-darwin-x64"],
+    ["macos-26", "bun-darwin-arm64"],
+  ]);
+}
+
 function readTripleQuotedArray(section: string, key: string): string[] {
   const match = section.match(
     new RegExp(`^${key} = \\[\\n([\\s\\S]*?)^\\]$`, "mu"),
@@ -106,6 +115,7 @@ describe("build config", () => {
       join(REPO, ".github/workflows/ci.yml"),
       "utf8",
     );
+    expectStandaloneTargets(workflow.split("\n  standalone:\n")[1] ?? "");
     const actionRefs = [...workflow.matchAll(/uses: [^@\s]+@([^\s#]+)/gu)].map(
       (match) => match[1],
     );
@@ -304,12 +314,7 @@ describe("build config", () => {
 
     expect(standaloneJob).toContain("needs: prepare");
     expect(standaloneJob).not.toContain("id-token: write");
-    expect(standaloneJob).toContain("bun-linux-x64-baseline");
-    expect(standaloneJob).toContain("bun-darwin-x64");
-    expect(standaloneJob).toContain("bun-darwin-arm64");
-    expect(standaloneJob).toContain("ubuntu-24.04");
-    expect(standaloneJob).toContain("macos-15-intel");
-    expect(standaloneJob).toContain("macos-15");
+    expectStandaloneTargets(standaloneJob);
     expect(standaloneJob).toContain("pnpm install --frozen-lockfile");
     expect(standaloneJob).toContain("pnpm build:standalone");
     expect(standaloneJob).toContain("pnpm test:standalone");

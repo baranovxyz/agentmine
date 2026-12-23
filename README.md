@@ -143,6 +143,9 @@ For Cline, the source directory follows Cline's own override precedence:
 After the first import creates the corpus, run `agentmine backup` before forced rebuilds or other
 destructive maintenance. The backup includes `sessions.db` and every existing payload archive.
 
+Preview lossless compression of older Claude Code and Codex mirrors with `agentmine compress --dry-run`.
+See [mirror compression](guide/guides/pipeline.md#compressing-older-mirrors) before applying.
+
 See [Getting started](guide/getting-started.md) for incremental imports, the
 project-path allowlist, and database-path overrides.
 

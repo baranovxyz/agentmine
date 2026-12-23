@@ -11,7 +11,7 @@
     },
     {
       "path": "cli.js",
-      "sha256": "c51a690870e6443872ab0fc99bd489218d1ae5ac7f918363d364a8a271536995",
+      "sha256": "1f84fab036c94aa3a2ae2102814bb3438e48aa273cec491c4692d30201e143e7",
       "size": 418,
       "executable": true
     },
@@ -22,9 +22,9 @@
       "executable": false
     },
     {
-      "path": "main-BXJRWQXG.js",
-      "sha256": "acea9f53963fddd48376f25b677e56670e93656fa13029c05efebc86e8e6b63d",
-      "size": 429586,
+      "path": "main-MN4VTEJA.js",
+      "sha256": "a7268b483fb8b29779110911f21d422f5590399d65a6059d44111262c4a7a3fe",
+      "size": 443421,
       "executable": false
     }
   ]

@@ -3,6 +3,18 @@
 Notable Agentmine changes only. Keep this file short; detailed implementation notes belong in
 commit history and release notes.
 
+## 0.13.0 - 2026-12-23
+
+Upgrading needs no corpus migration. Compression is optional. Before applying it, upgrade all
+importers and back up the mirror trees separately. The built-in backup covers databases only.
+
+- Preview compression of Claude Code and Codex JSONL mirrors older than 30 days with
+  `agentmine compress --dry-run`. Run `agentmine compress --apply` to replace eligible copies
+  with Zstandard files after verifying their decompressed SHA-256 digests.
+- Sync and normalization can read compressed mirrors. Before downgrading, run
+  `agentmine compress --restore --dry-run`, then `agentmine compress --restore --apply`
+  and check for conflicts.
+
 ## 0.12.1 - 2026-11-20
 
 Upgrading needs no corpus migration.
