@@ -1,6 +1,7 @@
 import { defineCommand, runMain } from "citty";
 import { backupCommand } from "./commands/backup.js";
 import { compactCommand } from "./commands/compact.js";
+import { compressCommand } from "./commands/compress.js";
 import { daemonCommand } from "./commands/daemon.js";
 import { embedCommand } from "./commands/embed.js";
 import { extractCommand } from "./commands/extract.js";
@@ -35,6 +36,7 @@ const main = defineCommand({
     schema: schemaCommand,
     backup: backupCommand,
     compact: compactCommand,
+    compress: compressCommand,
     sync: syncCommand,
     ingest: ingestCommand,
     daemon: daemonCommand,

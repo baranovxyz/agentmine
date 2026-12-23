@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { defineCommand } from "citty";
+import { runMirrorCommand, syncExclusions } from "../compressed.js";
 import { paths } from "../config.js";
 import { Errors } from "../contract/errors.js";
 import { reportProgressImmediate } from "../contract/progress.js";
-import { runCommand } from "../contract/result.js";
 import { assertConfiguredCorpusReady } from "../db/client.js";
 
 interface SyncTarget {
@@ -108,10 +108,13 @@ export const syncCommand = defineCommand({
     },
   },
   async run({ args }) {
-    await runCommand({
+    const dryRun = Boolean(args["dry-run"]);
+    await runMirrorCommand({
+      dryRun,
       command: "agentmine sync",
       handler: async () => {
         assertConfiguredCorpusReady();
+
         const filter = args.source ? String(args.source) : undefined;
         let targets = TARGETS;
         if (filter) {
@@ -123,7 +126,6 @@ export const syncCommand = defineCommand({
           }
         }
 
-        const dryRun = Boolean(args["dry-run"]);
         const claudeHistoryArchives = unique([
           ...parseClaudeHistoryArg(args["claude-history"]),
           ...(args["discover-claude-history"]
@@ -152,7 +154,7 @@ export const syncCommand = defineCommand({
               `Source ${t.source} not found. ${t.name} may not be installed for this user.`,
             );
           }
-          mkdirSync(t.target, { recursive: true });
+          if (!dryRun) mkdirSync(t.target, { recursive: true });
           reportProgressImmediate("sync.start", {
             name: t.name,
             source: t.source,
@@ -169,7 +171,10 @@ export const syncCommand = defineCommand({
             `${t.target}/`,
           ];
           if (dryRun) rsyncArgs.unshift("--dry-run");
-          const result = await runRsync(rsyncArgs);
+          const result = await runRsync(
+            rsyncArgs,
+            syncExclusions(t.target, t.source),
+          );
           reportProgressImmediate("sync.done", {
             name: t.name,
             exitCode: result.exitCode,
@@ -194,7 +199,7 @@ export const syncCommand = defineCommand({
               `Claude history archive not found: ${archive}`,
             );
           }
-          mkdirSync(paths.rawClaudeCode, { recursive: true });
+          if (!dryRun) mkdirSync(paths.rawClaudeCode, { recursive: true });
           reportProgressImmediate("sync.claude_history.start", {
             archive,
             target: paths.rawClaudeCode,
@@ -285,11 +290,16 @@ function countClaudeProjectJsonl(tarList: string): number {
 
 function runRsync(
   rsyncArgs: string[],
+  exclusions: string,
 ): Promise<{ exitCode: number | null; stderr: string; stdout: string }> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    if (exclusions) rsyncArgs.unshift("--exclude-from=-");
     const child = spawn("rsync", rsyncArgs, {
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe"],
     });
+    child.on("error", reject);
+    child.stdin.on("error", reject);
+    child.stdin.end(exclusions);
     let stderr = "";
     let stdout = "";
     child.stderr.on("data", (chunk: Buffer) => {

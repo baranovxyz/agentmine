@@ -123,6 +123,15 @@ export const schemaCommand = defineCommand({
                 idempotentHint: false,
               },
             },
+            compress: {
+              description:
+                "Compress or restore Claude Code and Codex JSONL mirrors with --dry-run or --apply and optional --restore",
+              annotations: {
+                readOnlyHint: false,
+                destructiveHint: true,
+                idempotentHint: true,
+              },
+            },
             compact: {
               description:
                 "Relocate verbatim session payload out of sessions.db into sibling archive databases and reclaim the freed space; resumable and refuses to start without enough free disk",
